@@ -54,6 +54,63 @@ homopolymer-driven indels get miscalled as one-off bimeras by the default chimer
 | `--allow-one-off` | Also flag one-mismatch/indel-from-exact bimeras as chimeric. Off by default. |
 | `--n-reads-learn` | Minimum reads used to train the DADA2 error model. Default 1000000 (lower for faster runs on small datasets). |
 
+### Recommended starting point for IonTorrent (single-end) data
+
+IonTorrent's per-base error profile is dominated by homopolymer indels rather than Illumina-style
+substitutions, so the Illumina-tuned defaults above throw away a lot of otherwise-good reads and
+over-call chimeras. A reasonable starting point, and the one this pipeline's own
+[validation suite](Validation-Suite) uses against real single-end data:
+
+```bash
+qiime2-its \
+    -q <your-qiime2-env> \
+    -i /input_folder/ -o /output_folder/ \
+    -m qiime2_metadata.tsv -c classifier.qza \
+    -se --extract-its2 --taxa Fungi \
+    --max-ee 4 --allow-one-off
+```
+
+- **`--max-ee 4`** (up from the default 2.0): IonTorrent's higher raw error rate means the default
+  threshold discards a large fraction of otherwise-usable reads before denoising ever sees them.
+  Treat 4 as a starting point, not a universal value — check the `denoising-stats.qzv` retention
+  numbers after a first run and raise further if too many reads are being dropped at the filtering
+  step specifically (as opposed to the denoising/chimera steps).
+- **`--allow-one-off`**: without it, a true ASV that differs from a more abundant parent by exactly
+  one homopolymer-length indel — routine on IonTorrent — is *not* checked as a one-off bimera and so
+  is more likely to survive as a spurious extra ASV. Turning it on makes the chimera search also
+  flag those one-mismatch/indel bimeras, trading a little sensitivity for a lot fewer homopolymer-
+  indel artifacts being called as real variants.
+- Leave `--trunc-q`, `--pooling-method`, `--chimera-method`, and
+  `--min-fold-parent-over-abundance` at their defaults unless you have a specific reason: they're not
+  platform-specific in the same way.
+- There is no length-truncation flag for single-end data in this pipeline (`qiime dada2
+  denoise-single` truncates by position, and IonTorrent read lengths are naturally variable, so
+  truncating by position is generally the wrong tool here). Use `--min-len`/`--max-len` instead if
+  you need to filter by read length — see the table above.
+
+### IonTorrent-specific DADA2 options that QIIME2 does not expose
+
+Standalone DADA2 (the R package) has two additional options, set via `setDadaOpt()`, that its own
+["Big Data: Pyrosequencing"](https://benjjneb.github.io/dada2/bigdata_paired.html) workflow
+specifically recommends for 454/IonTorrent data:
+
+- `HOMOPOLYMER_GAP_PENALTY` — a separate, more lenient gap penalty specifically for homopolymer
+  gaps during alignment (DADA2's tutorial suggests `-1`).
+- `BAND_SIZE` — widens the alignment band used when comparing reads (DADA2's tutorial suggests `32`),
+  needed because IonTorrent's indel-driven errors shift alignments further than Illumina's
+  substitution-driven ones.
+
+**`qiime dada2 denoise-single`/`denoise-paired` do not expose either option** (confirmed against
+`qiime dada2 denoise-single --help` in `rachis-qiime2-2026.7`) — QIIME2's q2-dada2 plugin only
+surfaces the parameter subset listed in the table above, and neither
+`--p-homopolymer-gap-penalty` nor `--p-band-size` (or any equivalent) exists as a CLI flag. There is
+no workaround within this pipeline or within `qiime dada2` itself; getting that level of control
+means running DADA2's R package directly outside QIIME2 (`setDadaOpt(HOMOPOLYMER_GAP_PENALTY=-1,
+BAND_SIZE=32)` before `dada()`) and importing the resulting ASV table back into QIIME2, which is
+outside what this pipeline automates. In practice, `--max-ee`/`--allow-one-off` recover most of the
+same benefit for typical ITS-amplicon-scale datasets; reach for the R package directly only if you
+still see excess homopolymer-driven spurious ASVs after tuning those.
+
 ## Diversity analysis
 
 | Flag | Description |

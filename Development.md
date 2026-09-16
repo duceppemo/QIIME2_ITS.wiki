@@ -34,6 +34,16 @@ mock `subprocess.run` and assert the constructed argv — this catches *our* bug
 installed QIIME2 version still accepts that command; that's what the
 [validation suite](Validation-Suite) is for.
 
+## Editing this wiki
+
+The GitHub wiki you're reading is a separate git repo
+(`github.com/duceppemo/QIIME2_ITS.wiki.git`) that GitHub maintains alongside this one, but its
+source of truth is `wiki/*.md` in *this* repo, not that repo directly — that way wiki changes go
+through the same review/diff/history as code changes instead of being editable, unreviewed, straight
+from the GitHub web UI. To change a page: edit the file under `wiki/`, commit it here as usual, then
+run `scripts/sync_wiki.sh` to push the current contents of `wiki/` live to the GitHub wiki (it clones
+the wiki repo to a temp dir, mirrors `wiki/*.md` onto it, and pushes — nothing to set up beforehand).
+
 ## Migrating from the pre-0.2 flat scripts
 
 Versions before 0.2 shipped as standalone scripts (`python qiime2_its.py ...`). As of 0.2, this is
