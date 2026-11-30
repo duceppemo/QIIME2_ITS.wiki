@@ -30,7 +30,8 @@ To test the publish workflow without publishing, run it manually from the Action
 
 ```
 src/qiime2_its/
-  cli/                  pipeline.py, fastq_rc.py, train_unite.py, train_ncbi.py, train_fasta.py
+  cli/                  pipeline.py (Settings: what a run is configured with; Pipeline: runs it),
+                        fastq_rc.py, train_unite.py, train_ncbi.py, train_fasta.py
   fastq_utils.py         fastq listing/parsing/cleaning (pure Python)
   env_checks.py           conda-env/CPU/executable sanity checks
   qiime_wrapper.py         `qiime ...` subprocess command builders
@@ -41,15 +42,20 @@ src/qiime2_its/
   downloader.py            generic download + tar.gz extraction
   metadata_utils.py        QIIME2 metadata TSV parsing, column eligibility
   provenance.py            run-provenance/QA metadata (run_metadata.json)
-  report_data.py           parses pipeline output (.qzv/.tsv) into plain data structures
-  report.py                assembles report.pdf from report_data.py's output
+  resume.py                which steps are already done and still valid (pipeline_state.json)
+  steplog.py               per-step log files (logs/<step>.log)
+  stats.py                 the report's tests and curves, from plain data (no QIIME2)
+  report_tables.py         writes/reads report_tables/*.tsv, the numbers behind the report
+  report_data.py           parses plain-text exports of QIIME2 artifacts into plain data structures
+  report.py                assembles report.pdf from report_tables.py's and report_data.py's output
   timing.py                compact elapsed-time formatting ("1d2h3m4s")
 tests/                    unit tests, one file per module above
 validation/                real-data end-to-end validation (see Validation-Suite)
 ```
 
-The wrapper modules (`qiime_wrapper.py`, `itsxpress_wrapper.py`, `size_filter.py`) each build one
-external-tool command per function and run it with `subprocess.run(cmd, check=True)`. Their tests
+The wrapper modules (`qiime_wrapper.py`, `itsxpress_wrapper.py`, `biom_utils.py`, `size_filter.py`)
+each build one external-tool command per function, run it with `subprocess.run` and fail the step
+if it exits non-zero (`size_filter.py` also captures BBDuk's report for the step's log). Their tests
 mock `subprocess.run` and assert the constructed argv — this catches *our* bugs, not whether the
 installed QIIME2 version still accepts that command; that's what the
 [validation suite](Validation-Suite) is for.
@@ -63,6 +69,10 @@ through the same review/diff/history as code changes instead of being editable, 
 from the GitHub web UI. To change a page: edit the file under `wiki/`, commit it here as usual, then
 run `scripts/sync_wiki.sh` to push the current contents of `wiki/` live to the GitHub wiki (it clones
 the wiki repo to a temp dir, mirrors `wiki/*.md` onto it, and pushes — nothing to set up beforehand).
+
+The flowchart on the Home page is `docs/pipeline_flowchart.svg`, drawn by
+`scripts/make_flowchart.py`: edit the stages in the script and run it again when the pipeline's
+steps change, rather than editing the SVG by hand.
 
 ## Migrating from the pre-0.2 flat scripts
 
